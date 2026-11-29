@@ -27,7 +27,29 @@ html, body { height: 100%; }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.app { height: 100%; display: flex; flex-direction: column; }
+.app { height: 100%; display: flex; flex-direction: column; position: relative; }
+#ytLayer { position: absolute; z-index: 1; visibility: hidden; background: #000; overflow: hidden; left: 0; top: 0; width: 0; height: 0; }
+#ytLayer.front { z-index: 4; }
+#ytLayer iframe { width: 100%; height: 100%; border: 0; display: block; }
+.feed { position: relative; z-index: 2; }
+.slide.live .wash { display: none; }
+.slide.live .stage { background: transparent; box-shadow: none; }
+.slide.live canvas.poster { visibility: hidden; }
+/* real-only site: info and buttons sit in a bar under the video, never on top of it */
+.real .slide { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; }
+.real .stage { width: min(100cqw, calc((100cqh - 120px) * 0.5625)); height: min(calc(100cqh - 120px), 177.78cqw); }
+.real .bar { position: relative; z-index: 3; width: min(100cqw, 560px); height: 120px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: start; padding: 8px max(12px, env(safe-area-inset-left, 0px)) 0; }
+.real .bar .meta { position: static; padding: 0; background: none; gap: 3px; min-width: 0; }
+.real .bar .meta h2 { font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.real .bar .meta p { display: none; }
+.real .bar .rail { position: static; flex-direction: row; gap: 4px; align-items: flex-start; }
+.real .bar .rbtn { width: 40px; font-size: 9px; }
+.real .bar .rbtn .ic { width: 36px; height: 36px; }
+.real .bar .rbtn svg { width: 18px; height: 18px; }
+.real .bar .prog { position: absolute; top: 0; left: 0; right: 0; bottom: auto; }
+.real .bar .soundhint { position: absolute; left: 8px; right: 8px; top: 6px; transform: none; justify-content: center; font-size: 12px; z-index: 6; background: var(--panel2); }
+.real [data-made] { display: none; }
+@media (max-width: 420px) { .real .bar .rbtn span:last-child { display: none; } .real .bar { height: 108px; } .real .stage { width: min(100cqw, calc((100cqh - 108px) * 0.5625)); height: min(calc(100cqh - 108px), 177.78cqw); } }
 
 /* header */
 .hdr { height: var(--hdr); flex: none; display: flex; align-items: center; gap: 10px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); background: var(--bg); position: relative; z-index: 5; }
@@ -161,44 +183,23 @@ details.script p { color: var(--dim); line-height: 1.5; margin: 8px 0 0; }
     <nav class="tabs" role="tablist" aria-label="Feeds">
       <button class="tab" role="tab" data-tab="foryou" aria-selected="true">For you</button>
       <button class="tab" role="tab" data-tab="fresh" aria-selected="false">Fresh</button>
-      <button class="tab" role="tab" data-tab="learn" aria-selected="false">Learn</button>
-      <button class="tab" role="tab" data-tab="watch" aria-selected="false">Videos</button>
+      <button class="tab" role="tab" data-tab="frc" aria-selected="false">FRC</button>
+      <button class="tab" role="tab" data-tab="learn" aria-selected="false" data-made>Learn</button>
       <button class="tab" role="tab" data-tab="saved" aria-selected="false">Saved</button>
     </nav>
     <button class="hbtn" id="soundBtn" aria-label="Sound off. Turn sound on" title="Sound (M)"></button>
     <button class="hbtn" id="tuneBtn" aria-label="Your interests" title="Your interests"></button>
   </header>
+  <div id="ytLayer"><div id="ytInner"></div></div>
   <main class="feed" id="feed" aria-label="Feed"></main>
 </div>
 
+<script>window.TF = { realOnly: true };</script>
 <script src="engine.js"></script>
-<script src="reels/pack1.js"></script>
-<script src="reels/pack2.js"></script>
-<script src="reels/pack3.js"></script>
-<script src="reels/news1.js"></script>
-<script src="reels/pack4.js"></script>
-<script src="reels/pack5.js"></script>
-<script src="reels/news2.js"></script>
-<script src="reels/pack6.js"></script>
-<script src="reels/pack7.js"></script>
-<script src="reels/pack8.js"></script>
-<script src="reels/pack9.js"></script>
-<script src="reels/pack10.js"></script>
-<script src="reels/pack11.js"></script>
-<script src="reels/pack12.js"></script>
-<script src="reels/news3.js"></script>
-<script src="reels/pack13.js"></script>
-<script src="reels/companions1.js"></script>
-<script src="series.js"></script>
-<script src="sims.js"></script>
 <script src="clips.js"></script>
 <script src="clips2.js"></script>
-<script src="media.js"></script>
-<script src="notes/notes1.js"></script>
-<script src="notes/notes2.js"></script>
-<script src="notes/notes3.js"></script>
-<script src="notes/notes4.js"></script>
-<script src="notes/notes5.js"></script>
+<script src="clips_frc.js"></script>
+<script src="clips_more.js"></script>
 <script src="notes/clipnotes.js"></script>
 <script src="app.js"></script>
 

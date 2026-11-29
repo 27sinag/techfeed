@@ -7,6 +7,7 @@
   const NOW = Date.now();
   const inArtifact = () => !!(window.claude && window.claude.use) || /claude|anthropic/i.test(location.hostname);
   const embedOK = () => !inArtifact() && location.protocol !== "file:";
+  const REAL = TF.realOnly === true; // hosted site: real videos only
   TF.siteUrl = TF.siteUrl || "https://27sinag.github.io/techfeed/";
 
   // ---------- icons ----------
@@ -30,8 +31,9 @@
   // ---------- state ----------
   const PRIOR = { frc: 3.2, mechanisms: 3, controls: 2.6, vehicles: 2.6, motors: 2.3, drones: 2.6, making: 3, cad: 2.2, electronics: 2.2, keyboards: 2.6, computers: 2.3, chips: 1.8, ai: 1.8, software: 1.3, math: 1.8, space: 1.9, news: 2, robots: 2.7, physics: 1.5 };
   const KEY = "techfeed.v1";
-  let S = { seen: {}, like: {}, save: {}, more: {}, less: {}, deeper: {}, opened: {}, muted: {}, topicAdj: {}, sound: false, gen: [], visits: 0, lastVisit: 0 };
+  let S = { seen: {}, like: {}, save: {}, more: {}, less: {}, deeper: {}, opened: {}, muted: {}, topicAdj: {}, sound: true, gen: [], visits: 0, lastVisit: 0 };
   try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
+  if (S.soundV !== 2) { S.sound = true; S.soundV = 2; }
   const prevVisit = S.lastVisit || 0; S.visits = (S.visits || 0) + 1; S.lastVisit = NOW;
   let saveT = 0;
   function persist() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 300); }
@@ -80,8 +82,8 @@
   let items = [];
   function buildItems() {
     items = [];
-    TF.reels.forEach((r) => items.push({ id: r.id, kind: r.kind === "news" ? "news" : "reel", topic: r.topic, title: r.title, hook: r.hook || "", date: r.date || BUILD, series: r.series, ep: r.ep, level: r.level || 2, tags: r.tags || [], sources: r.sources || [], reel: r, generated: !!r.generated, companion: !!r.companionOnly, q: r.q || 0.6 }));
-    TF.sims.forEach((s) => items.push({ id: s.id, kind: "sim", topic: s.topic, title: s.title, hook: s.hook || "", date: s.date || BUILD, level: s.level || 2, tags: s.tags || [], sim: s, q: 0.7 }));
+    if (!REAL) TF.reels.forEach((r) => items.push({ id: r.id, kind: r.kind === "news" ? "news" : "reel", topic: r.topic, title: r.title, hook: r.hook || "", date: r.date || BUILD, series: r.series, ep: r.ep, level: r.level || 2, tags: r.tags || [], sources: r.sources || [], reel: r, generated: !!r.generated, companion: !!r.companionOnly, q: r.q || 0.6 }));
+    if (!REAL) TF.sims.forEach((s) => items.push({ id: s.id, kind: "sim", topic: s.topic, title: s.title, hook: s.hook || "", date: s.date || BUILD, level: s.level || 2, tags: s.tags || [], sim: s, q: 0.7 }));
     TF.clips.forEach((c) => items.push({ id: "yt-" + c.vid, kind: "clip", topic: c.topic, title: c.title, hook: c.why || "", date: c.date || BUILD, tags: c.tags || [], clip: c, q: c.q || 0.55 }));
   }
   buildItems();
@@ -148,6 +150,7 @@
   }
   // put each video's follow-up explanation right after it
   function withFollows(list) {
+    if (REAL) return list;
     const out = [], used = new Set(); const byId = {}; items.forEach((x) => (byId[x.id] = x)); let since = 2;
     list.forEach((it) => {
       if (used.has(it.id)) return; out.push(it); used.add(it.id);
@@ -162,6 +165,10 @@
   function queueFor(tab) { return withFollows(queueBase(tab)); }
   function queueBase(tab) {
     if (tab === "foryou") return rankForYou();
+    if (tab === "frc") {
+      const tw = topicWeights(), kw = kindWeights();
+      return items.filter((it) => it.topic === "frc" && !S.less[it.id]).map((it) => ({ it, s: score(it, tw, kw) + (/reveal|behind the bumpers|einstein/i.test(it.title) ? 0.35 : 0) })).sort((a, b) => b.s - a.s).map((x) => x.it);
+    }
     if (tab === "fresh") return items.filter((it) => (it.kind === "news" || it.kind === "clip") && ageDays(it.date) < 21 && !S.muted[it.topic]).sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || (a.kind === "news" ? -1 : 1));
     if (tab === "learn") {
       const L = items.filter((it) => (it.kind === "reel" || it.kind === "sim") && !it.companion && !S.muted[it.topic]);
@@ -208,6 +215,8 @@
     const cv = h("canvas", "poster"); st.appendChild(cv);
     const tz = h("div", "tapzone"); st.appendChild(tz);
     const pz = h("div", "paused"); pz.innerHTML = "<span>" + I.play + "</span>"; st.appendChild(pz);
+    const bar = REAL ? h("div", "bar") : null; if (bar) sec.appendChild(bar);
+    const host = bar || st;
     // meta
     const meta = h("div", "meta" + (it.kind === "clip" ? " fade" : ""));
     const row = h("div", "row");
@@ -233,7 +242,7 @@
         const site = h("a", "src", "▶ Play inline on your TechFeed site ↗"); site.href = TF.siteUrl + "#" + it.id; site.target = "_blank"; site.rel = "noopener"; site.style.textDecoration = "underline"; meta.appendChild(site);
       } else { a.className = "chip ghost"; a.textContent = "Open on YouTube ↗"; src.appendChild(document.createTextNode(" · ")); src.appendChild(a); }
     }
-    if (it.kind !== "sim") st.appendChild(meta);
+    if (it.kind !== "sim") host.appendChild(meta);
     // rail
     const rail = h("div", "rail");
     const mk = (cls, icon, label, key, fn) => { const b = h("button", "rbtn " + cls); b.innerHTML = '<span class="ic">' + icon + "</span>"; b.appendChild(h("span", null, label)); b.setAttribute("aria-label", label); if (key) b.setAttribute("aria-pressed", S[key][it.id] ? "true" : "false"); b.addEventListener("click", (e) => { e.stopPropagation(); fn(b); }); rail.appendChild(b); return b; };
@@ -242,8 +251,8 @@
     mk("less", I.less, "Less", "less", (b) => { toggle(it, "less", b); if (S.less[it.id]) { toast("Got it. Less like this."); setTimeout(() => go(active + 1), 450); } });
     mk("info" + (TF.notes[it.id] ? " has" : ""), I.book, "More", null, () => openInfo(it));
     if (lk) mk("share", I.link, it.kind === "clip" ? "Copy" : "Source", null, () => copyLink(lk));
-    st.appendChild(rail);
-    const pg = h("div", "prog"); pg.appendChild(h("i")); st.appendChild(pg);
+    host.appendChild(rail);
+    const pg = h("div", "prog"); pg.appendChild(h("i")); (bar || st).appendChild(pg);
     // gestures
     let lastTap = 0, tapT = 0;
     tz.addEventListener("click", (e) => {
@@ -253,7 +262,7 @@
       lastTap = now;
       tapT = setTimeout(() => { if (+sec.dataset.i === active) togglePlay(); }, 260);
     });
-    sec._it = it; sec._st = st; sec._cv = cv; sec._prog = pg.firstChild; sec._pz = pz;
+    sec._it = it; sec._st = st; sec._cv = cv; sec._prog = pg.firstChild; sec._pz = pz; sec._bar = bar;
     drawPoster(sec);
     return sec;
   }
@@ -285,14 +294,14 @@
     const unseen = queue.filter((it) => !S.seen[it.id]).length;
     c.appendChild(h("div", "chip", tab === "saved" ? "Saved" : "End of today's drop"));
     c.appendChild(h("h2", null, tab === "saved" ? "That's everything you've kept" : "You're caught up"));
-    c.appendChild(h("p", null, tab === "saved" ? "Tap the bookmark on any reel to keep it here." : "New reels and clips land overnight, shaped by what you liked and skipped. Want more right now? Claude can make a few on the spot, in your top topics."));
+    c.appendChild(h("p", null, tab === "saved" ? "Tap the bookmark on any video to keep it here." : REAL ? "You've seen everything in this tab. New videos arrive when the feed refreshes. Try the FRC tab, or start over." : "New reels and clips land overnight, shaped by what you liked and skipped. Want more right now? Claude can make a few on the spot, in your top topics."));
     const bs = h("div", "btns");
     const gen = h("button", "btn", "Make 3 new reels with Claude");
     gen.addEventListener("click", async () => { gen.disabled = true; gen.textContent = "Claude is writing…"; const n = await generateReels(3, null, gen); gen.disabled = false; gen.textContent = n ? "Made " + n + ". Scroll down" : "Make 3 new reels with Claude"; });
-    bs.appendChild(gen);
+    if (!REAL) bs.appendChild(gen);
     const again = h("button", "btn alt", "Start over from the top"); again.addEventListener("click", () => setTab(tab, true)); bs.appendChild(again);
     c.appendChild(bs);
-    if (!sample) { const n = h("p", "note", "Live generation works when this page runs on claude.ai. Requests you type under Interests get made in the nightly run."); c.appendChild(n); }
+    if (!sample && !REAL) { const n = h("p", "note", "Live generation works when this page runs on claude.ai. Requests you type under Interests get made in the nightly run."); c.appendChild(n); }
     st.appendChild(c);
     return sec;
   }
@@ -314,7 +323,7 @@
     clearTimeout(endT); document.querySelectorAll(".endprompt").forEach((x) => x.remove());
     if (live) { live.destroy(); live = null; TF.stopSpeech(); if (sec) drawPoster(sec); }
     if (sim) { try { sim.destroy && sim.destroy(); } catch (e) {} if (sim._el) sim._el.remove(); sim = null; }
-    clearInterval(ytTick); if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; }
+    clearInterval(ytTick); clearTimeout(ytWatch); try { if (yt) yt.pauseVideo(); } catch (e) {} layerShow(false);
     if (frameEl) { frameEl.remove(); frameEl = null; }
     if (sec && sec._st) { sec._st.classList.remove("embed"); const tz = sec._st.querySelector(".tapzone"); if (tz) tz.style.pointerEvents = ""; }
     vplayer.pause(); if (vplayer.parentNode) vplayer.remove();
@@ -344,21 +353,13 @@
       live.play();
     } else if (it.kind === "clip") {
       if (embedOK()) {
-        const holder = h("div"); holder.style.cssText = "position:absolute;inset:0"; const inner = h("div"); holder.appendChild(inner);
-        sec._st.insertBefore(holder, sec._st.querySelector(".tapzone")); frameEl = holder;
-        sec._st.querySelector(".tapzone").style.pointerEvents = "none"; sec._st.classList.add("embed"); pctNow = 0.1;
-        const c = it.clip;
-        loadYT().then((YT) => {
-          if (activeItem !== it || !YT) return;
-          const pv = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, mute: muted ? 1 : 0 };
-          if (c.start) pv.start = c.start; if (c.end) pv.end = c.end;
-          ytPlayer = new YT.Player(inner, { videoId: c.vid, host: "https://www.youtube-nocookie.com", width: "100%", height: "100%", playerVars: pv,
-            events: {
-              onReady: (e) => { try { e.target.playVideo(); if (!muted) e.target.unMute(); } catch (er) {} },
-              onStateChange: (e) => { if (activeItem !== it) return; if (e.data === 0) { pctNow = 1; autoNext(); } },
-            } });
-          clearInterval(ytTick); ytTick = setInterval(() => { try { if (!ytPlayer || !ytPlayer.getDuration) return; const d = (c.end || ytPlayer.getDuration()) - (c.start || 0), t = ytPlayer.getCurrentTime() - (c.start || 0); if (d > 0) { pctNow = Math.max(0, Math.min(1, t / d)); sec._prog.style.width = (pctNow * 100).toFixed(1) + "%"; } } catch (er) {} }, 300);
+        const c = it.clip; pctNow = 0.05; placeLayer(sec); layerShow(false);
+        ensureYT().then((p) => {
+          if (activeItem !== it || !p) return;
+          try { p.loadVideoById({ videoId: c.vid, startSeconds: c.start || 0, endSeconds: c.end || undefined }); if (muted) p.mute(); else p.unMute(); p.playVideo(); } catch (e) {}
+          clearTimeout(ytWatch); ytWatch = setTimeout(() => checkAutoplay(it), 1800);
         });
+        clearInterval(ytTick); ytTick = setInterval(() => { try { if (!yt || !yt.getDuration || activeItem !== it) return; const d = (c.end || yt.getDuration()) - (c.start || 0), t = yt.getCurrentTime() - (c.start || 0); if (d > 0) { pctNow = Math.max(0, Math.min(1, t / d)); sec._prog.style.width = (pctNow * 100).toFixed(1) + "%"; } } catch (er) {} }, 300);
       } else {
         // animated poster while active
         const cv = sec._cv, ctx = cv.getContext("2d"); let t0 = performance.now();
@@ -376,8 +377,53 @@
     if (ns && vpre.src !== ns) vpre.src = ns;
     showSoundHint(sec);
   }
-  function autoNext() { setTimeout(() => { if (activeItem && (live || vplayer.parentNode || ytPlayer)) go(active + 1); }, 600); }
-  let ytPlayer = null, ytTick = 0, ytPromise = null;
+  function autoNext() { setTimeout(() => { if (activeItem && (live || vplayer.parentNode)) go(active + 1); }, 600); }
+  // ---------- one shared YouTube player, kept under the feed and shown over the active slide ----------
+  let yt = null, ytP = null, ytTick = 0, ytWatch = 0, ytPromise = null, soundBlocked = false, unlockPoll = 0;
+  const layer = $("#ytLayer");
+  function placeLayer(sec) { if (!layer || !sec) return; const a = $("#app").getBoundingClientRect(), r = sec._st.getBoundingClientRect(); Object.assign(layer.style, { left: r.left - a.left + "px", top: r.top - a.top + "px", width: r.width + "px", height: r.height + "px" }); }
+  function layerShow(v) { if (!layer) return; layer.style.visibility = v ? "visible" : "hidden"; const sec = slides[active]; if (sec) sec.classList.toggle("live", v); }
+  function ensureYT() {
+    if (ytP) return ytP;
+    ytP = loadYT().then((YT) => YT && new Promise((res) => {
+      yt = new YT.Player("ytInner", { width: "100%", height: "100%", host: "https://www.youtube-nocookie.com",
+        playerVars: { playsinline: 1, controls: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, autoplay: 1 },
+        events: { onReady: () => res(yt), onStateChange: onYT, onError: onYTErr } });
+    }));
+    return ytP;
+  }
+  function onYT(e) {
+    if (!activeItem || activeItem.kind !== "clip") return;
+    const sec = slides[active];
+    if (e.data === 1) { if (sec && aligned(sec)) layerShow(true); if (sec) sec._pz.classList.remove("show"); }
+    if (e.data === 0) { pctNow = 1; go(active + 1); }
+  }
+  function onYTErr() { if (activeItem && activeItem.kind === "clip") { badMedia[activeItem.id] = 1; toast("This one can't play outside YouTube. Skipping."); setTimeout(() => go(active + 1), 800); } }
+  function aligned(sec) { const r = sec.getBoundingClientRect(), f = feed.getBoundingClientRect(); return Math.abs(r.top - f.top) < 6; }
+  // If the browser refused autoplay with sound, play muted and ask for one tap on the player to unlock sound.
+  function checkAutoplay(it) {
+    if (activeItem !== it || !yt || muted) return;
+    let st = -1, mutedNow = false; try { st = yt.getPlayerState(); mutedNow = yt.isMuted(); } catch (e) {}
+    if (st === 1 && !mutedNow) return;
+    try { yt.mute(); yt.playVideo(); } catch (e) {}
+    soundBlocked = true; layer.classList.add("front"); layerShow(true); showUnlockHint();
+    clearInterval(unlockPoll); unlockPoll = setInterval(() => { try { if (!yt.isMuted() && yt.getPlayerState() === 1) soundUnlocked(); } catch (e) {} }, 400);
+  }
+  function soundUnlocked() { soundBlocked = false; clearInterval(unlockPoll); layer.classList.remove("front"); document.querySelectorAll(".soundhint").forEach((x) => x.remove()); }
+  function showUnlockHint() {
+    document.querySelectorAll(".soundhint").forEach((x) => x.remove());
+    const sec = slides[active]; if (!sec) return;
+    const b = h("div", "soundhint"); b.innerHTML = I.soundOn; b.appendChild(document.createTextNode("Tap the video's speaker once. Sound stays on after that."));
+    (sec._bar || sec._st).appendChild(b);
+  }
+  // any tap also tries to unlock (works on desktop browsers)
+  ["click", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (soundBlocked && yt && !muted) { try { yt.unMute(); yt.playVideo(); } catch (e) {} } }, true));
+  let scrollT = 0;
+  feed.addEventListener("scroll", () => {
+    if (layer && layer.style.visibility === "visible" && !soundBlocked) layerShow(false);
+    clearTimeout(scrollT); scrollT = setTimeout(() => { const sec = slides[active]; if (sec && activeItem && activeItem.kind === "clip" && embedOK() && aligned(sec)) { placeLayer(sec); try { if (yt && yt.getPlayerState() === 1) layerShow(true); } catch (e) {} } }, 150);
+  }, { passive: true });
+  window.addEventListener("resize", () => { const sec = slides[active]; if (sec && activeItem && activeItem.kind === "clip") placeLayer(sec); });
   function loadYT() {
     if (ytPromise) return ytPromise;
     ytPromise = new Promise((res) => {
@@ -393,6 +439,7 @@
     const sec = slides[active]; if (!sec) return;
     if (vplayer.parentNode) { if (vplayer.paused) { vplayer.play(); sec._pz.classList.remove("show"); } else { vplayer.pause(); sec._pz.classList.add("show"); } }
     else if (live) { live.toggle(); sec._pz.classList.toggle("show", !live.isPlaying()); }
+    else if (activeItem && activeItem.kind === "clip" && yt) { try { if (yt.getPlayerState() === 1) { yt.pauseVideo(); sec._pz.classList.add("show"); } else { yt.playVideo(); sec._pz.classList.remove("show"); } } catch (e) {} }
   }
 
   // ---------- interactions ----------
@@ -419,7 +466,7 @@
   syncSound();
   async function setMuted(m) {
     muted = m; S.sound = !m; persist(); syncSound();
-    vplayer.muted = m; try { if (ytPlayer) (m ? ytPlayer.mute() : ytPlayer.unMute()); } catch (e) {}
+    vplayer.muted = m; try { if (yt) (m ? yt.mute() : yt.unMute()); } catch (e) {}
     if (!m) { await TF.initTTS(); if (vplayer.parentNode && vplayer.paused) vplayer.play().catch(() => {}); if (live) live.restartVoice(); }
     else TF.stopSpeech();
     const hnt = $(".soundhint"); if (hnt) hnt.remove();
@@ -580,8 +627,8 @@
     const acts = h("div", "chips");
     const ml = h("button", null, S.more[it.id] ? "✓ More like this" : "More like this"); ml.addEventListener("click", () => { toggle(it, "more"); ml.textContent = S.more[it.id] ? "✓ More like this" : "More like this"; if (S.more[it.id]) toast("More " + ((TF.TOPIC[it.topic] || {}).label || it.topic) + " coming up"); });
     acts.appendChild(ml);
-    const ask = h("button", null, sample ? "Ask Claude a follow-up" : "Ask Claude (on claude.ai)"); ask.addEventListener("click", () => openDeeper(it)); acts.appendChild(ask);
-    const req = h("button", null, "Make a reel on this"); req.addEventListener("click", async () => { await addRequest("Make a deeper follow-up reel on: " + it.title + (it.kind === "clip" ? " (YouTube: " + it.clip.channel + ")" : "")); toast(db ? "Added to the next refill" : "Saved on this device"); }); acts.appendChild(req);
+    if (!REAL) { const ask = h("button", null, sample ? "Ask Claude a follow-up" : "Ask Claude (on claude.ai)"); ask.addEventListener("click", () => openDeeper(it)); acts.appendChild(ask); }
+    if (!REAL) { const req = h("button", null, REAL ? "More videos like this" : "Make a reel on this"); req.addEventListener("click", async () => { await addRequest("Make a deeper follow-up reel on: " + it.title + (it.kind === "clip" ? " (YouTube: " + it.clip.channel + ")" : "")); toast(db ? "Added to the next refill" : "Saved on this device"); }); acts.appendChild(req); }
     body.appendChild(acts);
   }
 
@@ -620,7 +667,7 @@
     bs.appendChild(nowB);
     req.appendChild(bs);
     req.appendChild(h("p", "note", "Every like, skip, save, and 'deeper' tap tunes the ranking right away, and nightly runs read them to decide what to make next."));
-    body.appendChild(req);
+    if (!REAL) body.appendChild(req);
     const reset = h("button", "btn alt", "Reset what the feed learned");
     reset.addEventListener("click", () => { S.seen = {}; S.like = {}; S.more = {}; S.less = {}; S.topicAdj = {}; S.muted = {}; S.deeper = {}; S.opened = {}; persist(); closeSheet(); setTab("foryou", true); toast("Feed reset"); });
     body.appendChild(reset);
@@ -664,6 +711,7 @@
   // ---------- boot ----------
   TF.fontsReady.then(() => slides.forEach(drawPoster));
   let rz = 0; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => slides.forEach(drawPoster), 150); });
+  if (REAL) document.getElementById("app").classList.add("real");
   setTab("foryou", true);
   TF.app = { items: () => items, S, queueFor, rankForYou, setTab, generateReels };
 })();
