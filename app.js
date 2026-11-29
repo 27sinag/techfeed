@@ -417,7 +417,12 @@
     (sec._bar || sec._st).appendChild(b);
   }
   // any tap also tries to unlock (works on desktop browsers)
-  ["click", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (soundBlocked && yt && !muted) { try { yt.unMute(); yt.playVideo(); } catch (e) {} } }, true));
+  // If the browser still refuses sound (phones need the tap inside the player), go back to muted play instead of sitting paused.
+  ["click", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, () => {
+    if (!(soundBlocked && yt && !muted)) return;
+    try { yt.unMute(); yt.playVideo(); } catch (e) {}
+    setTimeout(() => { try { if (soundBlocked && !muted && yt.getPlayerState() !== 1) { yt.mute(); yt.playVideo(); } } catch (e) {} }, 700);
+  }, true));
   let scrollT = 0;
   feed.addEventListener("scroll", () => {
     if (layer && layer.style.visibility === "visible" && !soundBlocked) layerShow(false);
