@@ -382,7 +382,8 @@
   let yt = null, ytP = null, ytTick = 0, ytWatch = 0, ytPromise = null, soundBlocked = false, unlockPoll = 0;
   const layer = $("#ytLayer");
   function placeLayer(sec) { if (!layer || !sec) return; const a = $("#app").getBoundingClientRect(), r = sec._st.getBoundingClientRect(); Object.assign(layer.style, { left: r.left - a.left + "px", top: r.top - a.top + "px", width: r.width + "px", height: r.height + "px" }); }
-  function layerShow(v) { if (!layer) return; layer.style.visibility = v ? "visible" : "hidden"; const sec = slides[active]; if (sec) sec.classList.toggle("live", v); }
+  // opacity, not visibility: a visibility:hidden iframe can be throttled and refuse to start
+  function layerShow(v) { if (!layer) return; layer.classList.toggle("on", v); const sec = slides[active]; if (sec) sec.classList.toggle("live", v); }
   function ensureYT() {
     if (ytP) return ytP;
     ytP = loadYT().then((YT) => YT && new Promise((res) => {
@@ -425,7 +426,7 @@
   }, true));
   let scrollT = 0;
   feed.addEventListener("scroll", () => {
-    if (layer && layer.style.visibility === "visible" && !soundBlocked) layerShow(false);
+    if (layer && layer.classList.contains("on") && !soundBlocked) layerShow(false);
     clearTimeout(scrollT); scrollT = setTimeout(() => { const sec = slides[active]; if (sec && activeItem && activeItem.kind === "clip" && embedOK() && aligned(sec)) { placeLayer(sec); try { if (yt && yt.getPlayerState() === 1) layerShow(true); } catch (e) {} } }, 150);
   }, { passive: true });
   window.addEventListener("resize", () => { const sec = slides[active]; if (sec && activeItem && activeItem.kind === "clip") placeLayer(sec); });
@@ -718,5 +719,5 @@
   let rz = 0; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => slides.forEach(drawPoster), 150); });
   if (REAL) document.getElementById("app").classList.add("real");
   setTab("foryou", true);
-  TF.app = { items: () => items, S, queueFor, rankForYou, setTab, generateReels };
+  TF.app = { items: () => items, S, queueFor, rankForYou, setTab, generateReels, player: () => yt };
 })();
