@@ -7,6 +7,7 @@
   const NOW = Date.now();
   const inArtifact = () => !!(window.claude && window.claude.use) || /claude|anthropic/i.test(location.hostname);
   const embedOK = () => !inArtifact() && location.protocol !== "file:";
+  TF.siteUrl = TF.siteUrl || "https://27sinag.github.io/techfeed/";
 
   // ---------- icons ----------
   const I = {
@@ -227,7 +228,10 @@
       const a = h("a", "watch"); a.href = lk; a.target = "_blank"; a.rel = "noopener";
       a.innerHTML = I.play; a.appendChild(document.createTextNode(embedOK() ? " Open on YouTube" : " Watch on YouTube"));
       a.addEventListener("click", () => { S.opened[it.id] = 1; persist(); pushSignal(it); });
-      if (!embedOK()) meta.appendChild(a); else { a.className = "chip ghost"; a.textContent = "Open on YouTube ↗"; src.appendChild(document.createTextNode(" · ")); src.appendChild(a); }
+      if (!embedOK()) {
+        meta.appendChild(a);
+        const site = h("a", "src", "▶ Play inline on your TechFeed site ↗"); site.href = TF.siteUrl + "#" + it.id; site.target = "_blank"; site.rel = "noopener"; site.style.textDecoration = "underline"; meta.appendChild(site);
+      } else { a.className = "chip ghost"; a.textContent = "Open on YouTube ↗"; src.appendChild(document.createTextNode(" · ")); src.appendChild(a); }
     }
     if (it.kind !== "sim") st.appendChild(meta);
     // rail
@@ -451,6 +455,9 @@
     deactivate(); tab = t; document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false"));
     feed.innerHTML = ""; slides = []; rendered = 0; active = -1; endShown = false;
     queue = queueFor(t);
+    // deep link: #<item id> puts that item (and its follow-up) first
+    const want = decodeURIComponent((location.hash || "").slice(1));
+    if (want && t === "foryou") { const i = queue.findIndex((x) => x.id === want); if (i > 0) { const take = queue[i + 1] && queue[i + 1].followOf ? 2 : 1; queue = queue.splice(i, take).concat(queue); } }
     if (!queue.length) { const e = h("div", "empty", t === "saved" ? "Nothing saved yet. Tap Save or Like on a reel and it lands here." : "Nothing here yet."); feed.appendChild(e); return; }
     feed.scrollTop = 0; appendMore(8);
   }
